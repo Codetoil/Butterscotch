@@ -2832,15 +2832,45 @@ Instance* Runner_copyInstance(Runner* runner, Instance* source, bool performEven
     return inst;
 }
 
+#ifdef _WIN32
+// Windows 9x: GetModuleFileNameW may be only a stub that fails, and WideCharToMultiByte lacks
+// CP_UTF8 on Windows 95, so fall back to the ANSI path. That is also the encoding the CRT's
+// narrow fopen() expects there.
+static char* getExecutablePathAnsi(void) {
+    DWORD capacity = 512;
+    for (;;) {
+        char* path = (char*)safeMalloc((size_t)capacity);
+        DWORD length = GetModuleFileNameA(nullptr, path, capacity);
+        if (length == 0) {
+            free(path);
+            return nullptr;
+        }
+        if (length < capacity) return path;
+        free(path);
+        if (capacity >= 32768) return nullptr;
+        capacity *= 2;
+    }
+}
+#endif
+
 static char* getExecutablePath(void) {
 #ifdef _WIN32
+    // Looked up at runtime rather than imported, so that the image still loads if a Windows 9x
+    // kernel32 does not export the W variant at all.
+    typedef DWORD (WINAPI *GetModuleFileNameW_t)(HMODULE, LPWSTR, DWORD);
+    HMODULE kernel32 = GetModuleHandleA("kernel32.dll");
+    GetModuleFileNameW_t pGetModuleFileNameW = kernel32 != nullptr
+        ? (GetModuleFileNameW_t)(void*)GetProcAddress(kernel32, "GetModuleFileNameW")
+        : nullptr;
+    if (pGetModuleFileNameW == nullptr) return getExecutablePathAnsi();
+
     DWORD capacity = 512;
     for (;;) {
         wchar_t* buffer = (wchar_t*)safeMalloc((size_t)capacity * sizeof(wchar_t));
-        DWORD length = GetModuleFileNameW(nullptr, buffer, capacity);
+        DWORD length = pGetModuleFileNameW(nullptr, buffer, capacity);
         if (length == 0) {
             free(buffer);
-            return nullptr;
+            return getExecutablePathAnsi();
         }
         if (length < capacity) {
             int size = WideCharToMultiByte(CP_UTF8, 0, buffer, -1, nullptr, 0, nullptr, nullptr);
@@ -2850,7 +2880,7 @@ static char* getExecutablePath(void) {
                 path = nullptr;
             }
             free(buffer);
-            return path;
+            return path != nullptr ? path : getExecutablePathAnsi();
         }
         free(buffer);
         if (capacity >= 32768) return nullptr;

@@ -64,7 +64,9 @@ static PFNWGLGETPROCADDRESSPROC_PRIVATE gladGetProcAddressPtr;
 static
 int open_gl(void) {
 #ifndef IS_UWP
-    libGL = LoadLibraryW(L"opengl32.dll");
+    /* Butterscotch: ANSI, so the image does not import LoadLibraryW (only a failing stub, if
+       present at all, on Windows 9x). The name is plain ASCII either way. */
+    libGL = LoadLibraryA("opengl32.dll");
     if(libGL != NULL) {
         void (* tmp)(void);
         tmp = (void(*)(void)) GetProcAddress(libGL, "wglGetProcAddress");

@@ -253,7 +253,8 @@ static inline void dropMappedRange(uint8_t *base, size_t off, size_t len) {
     static DiscardVirtualMemory_t pDiscardVirtualMemory = nullptr;
     static int checked = 0;
     if (!checked) {
-        HMODULE hKernel32 = GetModuleHandleW(L"kernel32.dll");
+        // ANSI on purpose: on Windows 9x the W variant may be only a stub that fails.
+        HMODULE hKernel32 = GetModuleHandleA("kernel32.dll");
         if (hKernel32) pDiscardVirtualMemory = (DiscardVirtualMemory_t)(void*)GetProcAddress(hKernel32, "DiscardVirtualMemory");
         checked = 1;
     }
