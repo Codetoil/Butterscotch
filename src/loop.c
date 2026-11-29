@@ -112,10 +112,27 @@ static void convert95Progress(void* user, const char* stage, unsigned long done,
 }
 
 // Runs the 8-bit texture conversion for the Win95 renderer if outDir has no valid result for
-// this data.win. Uses the DataWin the runner already parsed, so data.win is not parsed twice.
-static void convert95IfNeeded(DataWin* dataWin, const char* dataWinPath, const char* outDir, unsigned long maxMemoryKiB) {
-    if (c95_cacheIsValid(dataWin, dataWinPath, outDir)) {
+// this data.win, BEFORE the runner loads data.win: the converter then has the machine to itself
+// (on a 16 MB Windows 95 machine that means far less swapping). It parses only the chunks it
+// needs, with textures and rooms loaded on demand, and frees that copy before returning, so a
+// start with an up-to-date conversion costs one quick header pass.
+static void convert95BeforeLoad(const char* dataWinPath, const char* outDir, unsigned long maxMemoryKiB) {
+    DataWinParserOptions po;
+    memset(&po, 0, sizeof(po));
+    po.parseGen8 = po.parseSprt = po.parseBgnd = po.parseFont = po.parseObjt = true;
+    po.parseRoom = po.parseTpag = po.parseStrg = po.parseTxtr = true;
+    po.lazyLoadTextures = true;
+    po.lazyLoadRooms = true;
+    po.skipLoadingPreciseMasksForNonPreciseSprites = true;
+    po.loadType = DATAWINLOADTYPE_LOAD_PER_CHUNK;
+    DataWin* dw = DataWin_parse(dataWinPath, po);
+    if (dw == nullptr) {
+        logError("bs-convert95: could not read %s\n", dataWinPath);
+        return;
+    }
+    if (c95_cacheIsValid(dw, dataWinPath, outDir)) {
         logInfo("bs-convert95: %s is up to date\n", outDir);
+        DataWin_free(dw);
         return;
     }
     C95Options o;
@@ -127,9 +144,10 @@ static void convert95IfNeeded(DataWin* dataWin, const char* dataWinPath, const c
     o.user = &progressState;
     o.maxMemory = maxMemoryKiB * 1024ul;
     logInfo("bs-convert95: converting textures into %s\n", outDir);
-    if (c95_convert(dataWin, dataWinPath, outDir, &o, err, sizeof(err)) != C95_OK) {
+    if (c95_convert(dw, dataWinPath, outDir, &o, err, sizeof(err)) != C95_OK) {
         logError("bs-convert95: conversion failed: %s\n", err[0] ? err : "unknown error");
     }
+    DataWin_free(dw);
 }
 #endif
 
@@ -575,6 +593,22 @@ int loop(CommandLineArgs args, const char *argv0) {
     while (true) {
         logInfo("Loading %s...\n", args.dataWinPath);
 
+#ifdef ENABLE_CONVERT95
+        // Before the runner's own load (see convert95BeforeLoad). The loop comes back here on
+        // game restarts (same data.win: skip) and on game_change (another data.win, e.g. a
+        // Deltarune chapter: check again). Note: one --convert95 directory holds one conversion,
+        // so switching between data.wins reconverts; per-game directories are a TODO.
+        {
+            static char* convert95LastPath = nullptr;
+            if (args.convert95Dir != nullptr &&
+                (convert95LastPath == nullptr || strcmp(convert95LastPath, currentDataWinPath) != 0)) {
+                convert95BeforeLoad(currentDataWinPath, args.convert95Dir, args.convert95MaxMemoryKiB);
+                free(convert95LastPath);
+                convert95LastPath = safeStrdup(currentDataWinPath);
+            }
+        }
+#endif
+
         DataWinParserOptions options = {0};
         options.parseGen8 = true;
         options.parseOptn = true;
@@ -637,9 +671,6 @@ int loop(CommandLineArgs args, const char *argv0) {
         options.lazyLoadAudio = args.lazyAudio;
         options.eagerlyLoadedRooms = args.eagerRooms;
         DataWin* dataWin = DataWin_parse(currentDataWinPath, options);
-#ifdef ENABLE_CONVERT95
-        if (args.convert95Dir != nullptr) convert95IfNeeded(dataWin, currentDataWinPath, args.convert95Dir, args.convert95MaxMemoryKiB);
-#endif
 
         Gen8* gen8 = &dataWin->gen8;
         logInfo("Loaded \"%s\" (%d) successfully! [WAD Version %u / GameMaker version %u.%u.%u.%u]\n", gen8->name, gen8->gameID, gen8->wadVersion, dataWin->detectedFormat.major, dataWin->detectedFormat.minor, dataWin->detectedFormat.release, dataWin->detectedFormat.build);
