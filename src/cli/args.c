@@ -7,6 +7,7 @@
 
 #ifdef _WIN32
 #include <io.h>
+#include <windows.h>
 #else
 #include <unistd.h>
 #endif
@@ -208,6 +209,11 @@ void parseCommandLineArgs(CommandLineArgs* args, int argc, char* argv[]) {
     args->lazyRooms = true;
 #endif
     args->disableLogColours = !isatty(1); // 1 == stdout
+#ifdef _WIN32
+    // The Windows 9x console counts as a terminal but has no ANSI escape support, so coloured
+    // log lines show up as "<-[0m" junk. GetVersion() sets its top bit on Windows 9x.
+    if (GetVersion() & 0x80000000u) args->disableLogColours = true;
+#endif
     // TODO: detect available driver features
     // at runtime to improve defaults.
 #if defined(ENABLE_MODERN_GL)
