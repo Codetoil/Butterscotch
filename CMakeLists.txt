@@ -138,6 +138,12 @@ if(PLATFORM STREQUAL "switch" OR PLATFORM STREQUAL "webos" OR PLATFORM STREQUAL 
 endif()
 option(ENABLE_MODERN_GL "Enable the modern OpenGL renderer" ON)
 option(ENABLE_NOOP_RENDERER "Enable the no-op renderer (headless stub, no drawing)" OFF)
+# Software renderer slot: loop.c calls SWRenderer_create()/SWRenderer_clearFrameBuffer() and
+# includes sw_renderer.h; the implementation comes from the embedding project.
+option(ENABLE_SW_RENDERER "Use a software renderer supplied by the embedding project" OFF)
+if(ENABLE_SW_RENDERER)
+    add_compile_definitions(ENABLE_SW_RENDERER)
+endif()
 option(ENABLE_PHYSICS "Enable Box2D physics support" ON)
 option(ENABLE_FMOD "Enable standalone FMOD bank/event compatibility" ON)
 # Noop renderer is exclusive to the noop desktop backend (no window, no GL).
@@ -460,7 +466,7 @@ if(PLATFORM STREQUAL "cli" OR PLATFORM STREQUAL "vita" OR PLATFORM STREQUAL "swi
         target_compile_options(butterscotch PRIVATE "$<$<CONFIG:Release,RelWithDebInfo>:-U_FORTIFY_SOURCE;-D_FORTIFY_SOURCE=2>")
     endif()
 
-    if(NOT ENABLE_LEGACY_GL AND NOT ENABLE_MODERN_GL AND NOT ENABLE_NOOP_RENDERER)
+    if(NOT ENABLE_LEGACY_GL AND NOT ENABLE_MODERN_GL AND NOT ENABLE_NOOP_RENDERER AND NOT ENABLE_SW_RENDERER)
         message(FATAL_ERROR "You must enable at least one renderer!")
     endif()
     file(GLOB GL_SOURCES src/image/*.c src/gl_common/*.c)
@@ -706,7 +712,10 @@ if(PLATFORM STREQUAL "cli" OR PLATFORM STREQUAL "vita" OR PLATFORM STREQUAL "swi
     if(BACKEND STREQUAL "appkit")
         target_sources(butterscotch PRIVATE src/backends/${BACKEND}.m)
     else()
-        target_sources(butterscotch PRIVATE src/backends/${BACKEND}.c)
+        # BACKEND=external: the embedding project supplies the platform* functions.
+        if(NOT BACKEND STREQUAL "external")
+            target_sources(butterscotch PRIVATE src/backends/${BACKEND}.c)
+        endif()
     endif()
 
     # Enable AddressSanitizer by default in Debug builds
