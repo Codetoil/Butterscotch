@@ -1027,3 +1027,47 @@ elseif(PLATFORM STREQUAL "vita")
 else()
     message(FATAL_ERROR "Unknown platform! ${PLATFORM}")
 endif()
+
+# ===[ bs-convert95: 8-bit texture conversion for the Windows 95 renderer (src/convert95) ]===
+# ENABLE_CONVERT95 builds the converter into the runner: --convert95 <dir> converts the game's
+# texture pages on startup when <dir> holds no valid conversion for this data.win.
+# BUILD_CONVERT95_TOOL builds the standalone command-line converter (host or Win95).
+option(ENABLE_CONVERT95 "Build the bs-convert95 texture converter into the runner (--convert95)" OFF)
+option(BUILD_CONVERT95_TOOL "Build the standalone bs-convert95 command-line tool" OFF)
+set(CONVERT95_SOURCES
+    src/convert95/c95_png.c
+    src/convert95/c95_quant.c
+    src/convert95/c95_convert.c
+)
+if(ENABLE_CONVERT95)
+    target_sources(butterscotch PRIVATE ${CONVERT95_SOURCES})
+    target_compile_definitions(butterscotch PRIVATE ENABLE_CONVERT95)
+endif()
+if(BUILD_CONVERT95_TOOL)
+    # The tool links only Butterscotch's data.win parser, not the VM or any renderer.
+    add_executable(bs-convert95
+        tools/bs-convert95/main.c
+        ${CONVERT95_SOURCES}
+        src/data_win.c
+        src/binary_reader.c
+        src/image/image_decoder.c
+        src/log.c
+        src/stb_ds.c
+        vendor/miniz/miniz_tinfl.c
+    )
+    target_include_directories(bs-convert95 PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/convert95
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/image)
+    target_include_directories(bs-convert95 SYSTEM PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/vendor/miniz
+        ${CMAKE_CURRENT_SOURCE_DIR}/vendor/wuffs)
+    target_compile_definitions(bs-convert95 PRIVATE MINIZ_NO_ARCHIVE_APIS MINIZ_NO_STDIO)
+    target_link_libraries(bs-convert95 PRIVATE stb_ds bzip2)
+    if(NOT MSVC AND NOT WIN32)
+        target_link_libraries(bs-convert95 PRIVATE m)
+    endif()
+    if(NOT MSVC)
+        set_source_files_properties(vendor/miniz/miniz_tinfl.c TARGET_DIRECTORY bs-convert95 PROPERTIES COMPILE_OPTIONS "-w")
+    endif()
+endif()

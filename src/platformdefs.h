@@ -125,6 +125,10 @@ typedef struct {
     bool lazyRooms;
     StringBooleanEntry* eagerRooms; // stb_ds string-keyed set of room names
     bool lazyTextures;
+    // bs-convert95 (ENABLE_CONVERT95): directory for the 8-bit texture conversion, made on
+    // startup when missing or out of date. nullptr = off. Budget in KiB, 0 = unlimited.
+    const char* convert95Dir;
+    unsigned long convert95MaxMemoryKiB;
     bool lazyAudio;
     DataWinLoadType loadType;
     int profilerFramesBetween; // 0 = disabled

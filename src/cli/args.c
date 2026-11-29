@@ -41,6 +41,10 @@ static void printUsage(const char *argv0) {
         "    --headless                             - Launch without a window\n"
 #endif
         "    --print-rooms                          - Print all rooms in the game and exit\n"
+#ifdef ENABLE_CONVERT95
+        "    --convert95 <dir>                      - Convert textures to 8-bit for the Win95 renderer into <dir> (if missing or stale)\n"
+        "    --convert95-max-memory <KiB>           - Working-memory budget for --convert95 (default: unlimited)\n"
+#endif
         "    --print-objects                        - Print all objects in the game and exit\n"
         "    --print-shaders                        - Print all shaders in the game and exit\n"
         "    --print-declared-functions             - Print all declared functions in the game and exit\n"
@@ -118,6 +122,10 @@ void parseCommandLineArgs(CommandLineArgs* args, int argc, char* argv[]) {
         {"print-rooms", no_argument,               nullptr, 'r'},
         {"print-objects", no_argument,             nullptr, 'b'},
         {"print-shaders", no_argument,               nullptr, 998},
+#ifdef ENABLE_CONVERT95
+        {"convert95", required_argument,           nullptr, 3001},
+        {"convert95-max-memory", required_argument, nullptr, 3002},
+#endif
         {"print-declared-functions", no_argument,  nullptr, 'p'},
         {"print-unknown-functions", no_argument, nullptr, 'u'},
 #ifdef ENABLE_VM_TRACING
@@ -252,6 +260,14 @@ void parseCommandLineArgs(CommandLineArgs* args, int argc, char* argv[]) {
                 args->printShaders = true;
                 break;
             }
+#ifdef ENABLE_CONVERT95
+            case 3001:
+                args->convert95Dir = optarg;
+                break;
+            case 3002:
+                args->convert95MaxMemoryKiB = strtoul(optarg, nullptr, 10);
+                break;
+#endif
             case 'p':
                 args->printDeclaredFunctions = true;
                 break;

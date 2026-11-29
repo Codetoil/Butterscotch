@@ -79,6 +79,7 @@ const GLuint *hostFramebuffer;
 #ifndef _WIN32
 #include <fcntl.h>
 #include <unistd.h>
+
 #else
 /* we define this ourselves because psapi.h isn't available in msvc 4.0 */
 typedef struct {
@@ -94,6 +95,44 @@ typedef struct {
     size_t PeakPagefileUsage;
 } BS_PROCESS_MEMORY_COUNTERS;
 #endif
+
+#ifdef ENABLE_CONVERT95
+#include "convert95/c95.h"
+
+typedef struct { char stage[64]; } Convert95Progress;
+
+static void convert95Progress(void* user, const char* stage, unsigned long done, unsigned long total) {
+    Convert95Progress* p = (Convert95Progress*) user;
+    (void) done; (void) total;
+    // log each stage once (the Win95 backend will draw a progress bar instead)
+    if (strcmp(p->stage, stage) != 0) {
+        strncpy(p->stage, stage, sizeof(p->stage) - 1);
+        logInfo("bs-convert95: %s\n", stage);
+    }
+}
+
+// Runs the 8-bit texture conversion for the Win95 renderer if outDir has no valid result for
+// this data.win. Uses the DataWin the runner already parsed, so data.win is not parsed twice.
+static void convert95IfNeeded(DataWin* dataWin, const char* dataWinPath, const char* outDir, unsigned long maxMemoryKiB) {
+    if (c95_cacheIsValid(dataWin, dataWinPath, outDir)) {
+        logInfo("bs-convert95: %s is up to date\n", outDir);
+        return;
+    }
+    C95Options o;
+    Convert95Progress progressState;
+    char err[256];
+    memset(&o, 0, sizeof(o));
+    memset(&progressState, 0, sizeof(progressState));
+    o.progress = convert95Progress;
+    o.user = &progressState;
+    o.maxMemory = maxMemoryKiB * 1024ul;
+    logInfo("bs-convert95: converting textures into %s\n", outDir);
+    if (c95_convert(dataWin, dataWinPath, outDir, &o, err, sizeof(err)) != C95_OK) {
+        logError("bs-convert95: conversion failed: %s\n", err[0] ? err : "unknown error");
+    }
+}
+#endif
+
 
 static size_t get_used_memory(void) {
 #if defined(__linux__)
@@ -598,6 +637,9 @@ int loop(CommandLineArgs args, const char *argv0) {
         options.lazyLoadAudio = args.lazyAudio;
         options.eagerlyLoadedRooms = args.eagerRooms;
         DataWin* dataWin = DataWin_parse(currentDataWinPath, options);
+#ifdef ENABLE_CONVERT95
+        if (args.convert95Dir != nullptr) convert95IfNeeded(dataWin, currentDataWinPath, args.convert95Dir, args.convert95MaxMemoryKiB);
+#endif
 
         Gen8* gen8 = &dataWin->gen8;
         logInfo("Loaded \"%s\" (%d) successfully! [WAD Version %u / GameMaker version %u.%u.%u.%u]\n", gen8->name, gen8->gameID, gen8->wadVersion, dataWin->detectedFormat.major, dataWin->detectedFormat.minor, dataWin->detectedFormat.release, dataWin->detectedFormat.build);
