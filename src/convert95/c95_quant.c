@@ -93,6 +93,10 @@ static int cmpRgb(const void *a, const void *b) {
     return x < y ? -1 : x > y;
 }
 
+void c95_sort_colors(C95Color *colors, size_t n) {
+    if (n > 1) qsort(colors, n, sizeof *colors, cmpRgb);
+}
+
 static int sortChannel;  /* 16 = R, 8 = G, 0 = B (qsort has no context argument in C99) */
 static int cmpChannel(const void *a, const void *b) {
     uint32_t x = (((const C95Color *) a)->rgb >> sortChannel) & 0xFF;

@@ -44,6 +44,9 @@ size_t c95hash_bytes(const C95Hash *h);
 size_t c95_build_palette(C95Color *colors, size_t n, size_t maxColors,
                          uint32_t *outRgb, uint32_t *outWeights);
 
+/* Sorts colours ascending by rgb (in place). */
+void c95_sort_colors(C95Color *colors, size_t n);
+
 /* Index of the palette entry nearest to rgb (weighted Euclidean distance). */
 unsigned c95_nearest(const uint32_t *pal, unsigned n, uint32_t rgb);
 

@@ -541,13 +541,11 @@ static int writeRooms(Ctx *c, FILE *report) {
                     uni[unionN].rgb = k->rgb[j]; uni[unionN].count = k->weight[j]; unionN++;
                 }
             }
-            /* merge duplicates */
+            /* merge duplicates (the union can hold thousands of colours: sort it in place, never
+             * through a fixed-size palette array) */
             if (unionN) {
                 unsigned out = 0;
-                C95Color tmp;
-                /* simple sort by rgb via palette builder's exact path */
-                size_t m = c95_build_palette(uni, unionN, unionN, pal, NULL);
-                (void) m; (void) tmp;
+                c95_sort_colors(uni, unionN);
                 for (i = 0; i < unionN; i++) {
                     if (out && uni[out - 1].rgb == uni[i].rgb) uni[out - 1].count += uni[i].count;
                     else uni[out++] = uni[i];
