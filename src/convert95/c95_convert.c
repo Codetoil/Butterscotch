@@ -392,6 +392,14 @@ static int processPage(Ctx *c, uint32_t texId, FILE *sprites, uint32_t pageNo, u
             /* < 256 colours: one index value is left over to mark transparency in pass 2 */
             it->quantized = (uint8_t) (n > 255 || hash.coarsenings);
             it->palN = (unsigned) c95_build_palette(all + startG, n, 255, it->pal, it->palWeight);
+            /* keep only what the palette needs while this page is processed (freed after encoding) */
+            {
+                uint32_t *p1 = (uint32_t *) realloc(it->pal, (it->palN ? it->palN : 1) * sizeof *it->pal);
+                uint32_t *p2 = (uint32_t *) realloc(it->palWeight, (it->palN ? it->palN : 1) * sizeof *it->palWeight);
+                if (p1) it->pal = p1;
+                if (p2) it->palWeight = p2;
+                memAdd(c, (long) (2 * it->palN * sizeof *it->pal));
+            }
             if (it->quantized) c->quantizedItems++;
             if (it->partialAlpha) c->partialItems++;
         }
@@ -436,7 +444,10 @@ static int processPage(Ctx *c, uint32_t texId, FILE *sprites, uint32_t pageNo, u
         if (r != C95_OK) break;
         c->totalRleBytes += it->dataSize;
         c->totalPixels += (unsigned long) it->w * it->h;
-        free(it->palWeight); it->palWeight = NULL;   /* weights now live in the CLUT */
+        /* colours and weights now live in the CLUT: the item needs neither any more */
+        free(it->palWeight); it->palWeight = NULL;
+        free(it->pal); it->pal = NULL;
+        memAdd(c, -(long) (2 * it->palN * sizeof(uint32_t)));
     }
     if (pg.buf) { free(pg.buf); memAdd(c, -(long) pg.total); }
     if (pg.tmp) { fclose(pg.tmp); removeOut(c, "C95PAGE.TMP"); }
