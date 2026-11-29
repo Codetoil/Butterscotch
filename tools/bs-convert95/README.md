@@ -26,7 +26,6 @@ DataWin the runner already parsed. 95dev's `butterscotch-win95` wrapper enables 
 ```
 bs-convert95 [options] <data.win> <output-dir>
   -m <KiB>   working-memory budget (default: unlimited)
-  -d <n>     palette slots per room kept free for run-time colours (default 32, 0 = none)
   -c         only check whether <output-dir> holds a valid conversion (exit 0 if so)
   -q / -v    quiet / show data.win parser messages
 ```
@@ -54,5 +53,5 @@ python3 verify.py out .                                 # independent reader: ma
 
 The test set covers: a 2-colour sprite, trimmed multi-frame sprites, a 4096-colour gradient
 (median cut), soft alpha edges, two sprites with identical colours (CLUT sharing), 40 sprites with
-random colours in one room (room palette over budget), backgrounds and tiles, pages of
+random colours in one room (room colour list over 256), backgrounds and tiles, pages of
 2048×2048, 1024×2048 and 512×512, and PNGs using all five row filters with split IDAT chunks.

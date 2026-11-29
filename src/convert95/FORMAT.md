@@ -1,4 +1,4 @@
-# bs-convert95 output format (version 1)
+# bs-convert95 output format (version 2)
 
 `bs-convert95` turns a GameMaker `data.win`'s texture pages into 8-bit, palette-indexed,
 run-length-encoded images plus per-room palettes, for the Windows 95 renderer (DirectDraw,
@@ -11,7 +11,7 @@ All integers are little-endian. Every file starts with the same 20-byte header:
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 4 | magic: `C95S`, `C95C` or `C95R` |
-| 4 | 2 | format version (1) |
+| 4 | 2 | format version (2) |
 | 6 | 2 | reserved (0) |
 | 8 | 4 | size of the `data.win` the files were made from |
 | 12 | 4 | fingerprint (CRC-32 over the file size, texture blob offsets/sizes, texture-page-item rects and page ids, room count) |
@@ -74,29 +74,34 @@ An item uses only the indices of its own CLUT.
 Count = number of rooms. Each room record:
 
 ```
-uint16 staticCount            colours at palette indices 1..staticCount
-uint16 dynamicSlots           indices staticCount+1 .. 254 are free for run-time colours
-uint8  palette[256][3]        index 0 = black, 255 = white, 1..staticCount = static colours, rest 0
+uint32 colorCount             every distinct colour the room's known items use (no reduction)
+uint8  rgb[colorCount][3]     sorted ascending by 0xRRGGBB
+uint32 weight[colorCount]     pixels of that colour across the room's items (for prioritising)
 uint32 itemCount              texture-page items the room is known to use (preload list)
 uint32 item[itemCount]
 uint32 clutCount
 repeat clutCount times:
     uint32 clutId
     uint16 n                  = that CLUT's size
-    uint8  remap[n]           CLUT index -> room palette index (nearest colour)
+    uint16 colorIndex[n]      CLUT index -> index into this room's colour list (exact match)
 ```
 
+The colour list is **not** cut to 256: choosing which colours occupy the 256 hardware palette
+entries is the renderer's job, per frame, since a frame usually shows far fewer colours than
+the whole room. `colorIndex` lets the renderer treat equal colours from different CLUTs as one.
+The format allows up to 65535 colours per room; the converter fails with an error beyond that.
+
 A room's item list comes from its enabled backgrounds, its tiles, the sprites of the instances
-placed in it, and every font (fonts are drawn everywhere). Its static palette is the union of
-those items' CLUT colours, weighted by pixel count, cut down by median cut when it exceeds
-`254 - dynamicSlots` colours. Black and white are always present at 0 and 255.
+placed in it, and every font (fonts are drawn everywhere).
 
 **Sprites created by code at run time are not known to the converter.** Their CLUTs have no
-remap table in the room record; the renderer maps their colours to the room palette at run time
-(nearest colour, or a free dynamic slot).
+entry in the room record, and the renderer handles their colours at run time.
+
+(Version 1 cut each room to a fixed static palette with reserved run-time slots; version 2
+replaces that with the complete list.)
 
 ## REPORT.TXT
 
 Human-readable: game and file info, item and CLUT counts, RLE size, the sprites/backgrounds/
 fonts whose colours were approximated or had partial transparency, and per room the number of
-items, CLUTs and colours, whether the palette had to be cut, and its views (view → port size).
+items, CLUTs and colours (marked when above 256) and its views (view → port size).

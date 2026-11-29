@@ -28,7 +28,6 @@ static void usage(void) {
     fprintf(stderr,
         "usage: bs-convert95 [options] <data.win> <output-dir>\n"
         "  -m <KiB>   working-memory budget (default: unlimited)\n"
-        "  -d <n>     palette slots per room kept free for run-time colours (default 32, 0 = none)\n"
         "  -c         only check whether <output-dir> holds a valid conversion (exit 0 if so)\n"
         "  -q         quiet\n"
         "  -v         verbose (show data.win parser messages)\n");
@@ -45,10 +44,6 @@ int main(int argc, char **argv) {
     memset(&o, 0, sizeof o);
     for (i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "-m") && i + 1 < argc) o.maxMemory = strtoul(argv[++i], NULL, 10) * 1024ul;
-        else if (!strcmp(argv[i], "-d") && i + 1 < argc) {
-            unsigned long d = strtoul(argv[++i], NULL, 10);
-            o.dynamicSlots = d == 0 ? C95_NO_DYNAMIC_SLOTS : (unsigned) d;
-        }
         else if (!strcmp(argv[i], "-c")) checkOnly = 1;
         else if (!strcmp(argv[i], "-q")) gQuiet = 1;
         else if (!strcmp(argv[i], "-v")) gVerbose = 1;

@@ -16,7 +16,7 @@ def rd(path):
 def header(b, magic):
     m, ver, _res, size, fp, count = struct.unpack_from("<4sHHIII", b, 0)
     assert m == magic, (m, magic)
-    assert ver == 1, ver
+    assert ver == 2, ver
     return size, fp, count, 20
 
 def main(outdir, testdir):
@@ -87,23 +87,25 @@ def main(outdir, testdir):
             break
     print(f"items: {nitems} checked, worst channel error in quantized items: {worst_q}")
 
-    # rooms
+    # rooms (v2): complete colour list, so every remap must be exact
     for ri in range(nrooms):
-        npal, dyn = struct.unpack_from("<HH", r, rpos); rpos += 4
-        pal = [tuple(r[rpos + 3 * j: rpos + 3 * j + 3]) for j in range(256)]; rpos += 768
-        assert pal[0] == (0, 0, 0) and pal[255] == (255, 255, 255), "fixed entries"
-        assert 1 + npal <= 255 - dyn, (npal, dyn)
+        (ncol,) = struct.unpack_from("<I", r, rpos); rpos += 4
+        cols = [tuple(r[rpos + 3 * j: rpos + 3 * j + 3]) for j in range(ncol)]; rpos += 3 * ncol
+        weights = struct.unpack_from(f"<{ncol}I", r, rpos); rpos += 4 * ncol
+        assert all((cols[j][0] << 16 | cols[j][1] << 8 | cols[j][2]) < (cols[j + 1][0] << 16 | cols[j + 1][1] << 8 | cols[j + 1][2])
+                   for j in range(ncol - 1)), "colour list not sorted/unique"
+        assert all(w > 0 for w in weights), "zero weight"
         (nitems_r,) = struct.unpack_from("<I", r, rpos); rpos += 4 + 4 * nitems_r
         (nc,) = struct.unpack_from("<I", r, rpos); rpos += 4
-        worst = 0
         for _ in range(nc):
             cid, n = struct.unpack_from("<IH", r, rpos); rpos += 6
-            remap = r[rpos: rpos + n]; rpos += n
+            remap = struct.unpack_from(f"<{n}H", r, rpos); rpos += 2 * n
             assert n == len(cluts[cid]), (cid, n)
             for j, idx in enumerate(remap):
-                assert idx == 0 or idx == 255 or 1 <= idx <= npal, (ri, idx, npal)
-                worst = max(worst, max(abs(pal[idx][k] - cluts[cid][j][k]) for k in range(3)))
-        print(f"room {ri}: {npal} static colours, {nc} CLUTs, worst remap channel error {worst}")
+                assert idx < ncol, (ri, idx, ncol)
+                if cols[idx] != cluts[cid][j]:
+                    print(f"FAIL room {ri}: CLUT {cid}[{j}] {cluts[cid][j]} remapped to {cols[idx]}"); fails += 1
+        print(f"room {ri}: {ncol} colours, {nc} CLUTs, {nitems_r} items, remaps exact")
     assert rpos == len(r), "trailing bytes in ROOMS.BIN"
     print(f"{fails} failure(s)")
     return fails

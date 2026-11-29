@@ -15,7 +15,6 @@
 #endif
 
 #define ALPHA_THRESHOLD 128      /* a >= 128 counts as opaque */
-#define DEFAULT_DYNAMIC_SLOTS 32
 #define RUN_MAX 255
 
 /* Per texture-page item state. */
@@ -478,30 +477,26 @@ static void addBgItem(Ctx *c, U32Set *s, int32_t bg) {
 static int writeRooms(Ctx *c, FILE *report) {
     FILE *f = openOut(c, "ROOMS.BIN", "wb");
     DataWin *dw = c->dw;
-    uint32_t ri, i;
-    unsigned dyn = c->o->dynamicSlots == 0 ? DEFAULT_DYNAMIC_SLOTS
-                 : c->o->dynamicSlots == C95_NO_DYNAMIC_SLOTS ? 0 : c->o->dynamicSlots;
-    unsigned staticMax;
+    uint32_t ri, i, j;
     U32Set global = {0, 0, 0};
+    uint32_t over256 = 0, maxColors = 0;
     if (!f) return C95_ERR_IO;
-    if (dyn > 200) dyn = 200;
-    staticMax = 254 - dyn;
 
     /* fonts are drawn everywhere: their items go into every room */
     for (i = 0; i < dw->font.count; i++)
         if (dw->font.fonts[i].tpagIndex >= 0) setAdd(&global, (uint32_t) dw->font.fonts[i].tpagIndex);
 
     writeHeader(c, f, "C95R", dw->room.count);
-    fprintf(report, "\nRooms (static palette budget %u colours, %u slots free for run time)\n", staticMax, dyn);
-    fprintf(report, "  %-28s %5s %5s %6s %7s  %s\n", "room", "items", "cluts", "colors", "palette", "views (view -> port)");
+    fprintf(report, "\nRooms (complete colour list per room; the renderer picks each frame's 256)\n");
+    fprintf(report, "  %-28s %5s %5s %6s  %s\n", "room", "items", "cluts", "colors", "views (view -> port)");
 
     for (ri = 0; ri < dw->room.count; ri++) {
         Room *room = &dw->room.rooms[ri];
         U32Set items = {0, 0, 0}, cluts = {0, 0, 0};
         int loadedHere = 0;
-        uint32_t pal[256];
-        unsigned palN = 0, unionN = 0, j;
+        unsigned unionN = 0;
         C95Color *uni = NULL;
+        uint32_t *rgb = NULL;
         progress(c, "Rooms", ri, dw->room.count);
 
         if (!room->payloadLoaded && dw->lazyLoadRooms) { DataWin_loadRoomPayload(dw, (int32_t) ri); loadedHere = 1; }
@@ -527,22 +522,17 @@ static int writeRooms(Ctx *c, FILE *report) {
             }
         }
 
-        /* union of the room's CLUT colours, weighted by pixel use */
+        /* complete union of the room's CLUT colours, weighted by pixel use, no reduction */
         {
             uint32_t total = 0;
             for (i = 0; i < cluts.n; i++) total += c->cluts[cluts.v[i]].n;
             uni = (C95Color *) malloc(sizeof *uni * (total ? total : 1));
-            if (!uni) { fclose(f); return C95_ERR_NOMEM; }
+            rgb = (uint32_t *) malloc(sizeof *rgb * (total ? total : 1));
+            if (!uni || !rgb) { free(uni); free(rgb); fclose(f); return C95_ERR_NOMEM; }
             for (i = 0; i < cluts.n; i++) {
                 const Clut *k = &c->cluts[cluts.v[i]];
-                for (j = 0; j < k->n; j++) {
-                    /* black and white are fixed palette entries */
-                    if (k->rgb[j] == 0x000000u || k->rgb[j] == 0xFFFFFFu) continue;
-                    uni[unionN].rgb = k->rgb[j]; uni[unionN].count = k->weight[j]; unionN++;
-                }
+                for (j = 0; j < k->n; j++) { uni[unionN].rgb = k->rgb[j]; uni[unionN].count = k->weight[j]; unionN++; }
             }
-            /* merge duplicates (the union can hold thousands of colours: sort it in place, never
-             * through a fixed-size palette array) */
             if (unionN) {
                 unsigned out = 0;
                 c95_sort_colors(uni, unionN);
@@ -552,34 +542,33 @@ static int writeRooms(Ctx *c, FILE *report) {
                 }
                 unionN = out;
             }
-            palN = unionN ? (unsigned) c95_build_palette(uni, unionN, staticMax, pal + 1, NULL) : 0;
+            for (i = 0; i < unionN; i++) rgb[i] = uni[i].rgb;
         }
+        if (unionN > 65535) {
+            /* remap entries are 16-bit; no real game should get near this */
+            setErr(c, "room %lu uses %u colours (format limit 65535)", (unsigned long) ri, unionN);
+            free(uni); free(rgb); free(items.v); free(cluts.v); fclose(f);
+            return C95_ERR_ARGS;
+        }
+        if (unionN > 256) over256++;
+        if (unionN > maxColors) maxColors = unionN;
 
         /* room record */
-        put16(f, palN);                       /* static colours at indices 1..palN */
-        put16(f, dyn);
-        {
-            uint32_t full[256];
-            memset(full, 0, sizeof full);
-            full[C95_PAL_BLACK] = 0x000000u;
-            for (j = 0; j < palN; j++) full[1 + j] = pal[1 + j];
-            full[C95_PAL_WHITE] = 0xFFFFFFu;
-            for (j = 0; j < 256; j++) {
-                fputc((int) ((full[j] >> 16) & 0xFF), f); fputc((int) ((full[j] >> 8) & 0xFF), f); fputc((int) (full[j] & 0xFF), f);
-            }
-            put32(f, items.n);
-            for (i = 0; i < items.n; i++) put32(f, items.v[i]);
-            put32(f, cluts.n);
-            for (i = 0; i < cluts.n; i++) {
-                const Clut *k = &c->cluts[cluts.v[i]];
-                /* candidates: black, white, static colours (indices 0, 255, 1..palN) */
-                uint32_t cand[256]; uint8_t candIdx[256]; unsigned nc = 0;
-                cand[nc] = 0x000000u; candIdx[nc++] = C95_PAL_BLACK;
-                cand[nc] = 0xFFFFFFu; candIdx[nc++] = C95_PAL_WHITE;
-                for (j = 0; j < palN; j++) { cand[nc] = full[1 + j]; candIdx[nc++] = (uint8_t) (1 + j); }
-                put32(f, cluts.v[i]);
-                put16(f, k->n);
-                for (j = 0; j < k->n; j++) fputc(candIdx[c95_nearest(cand, nc, k->rgb[j])], f);
+        put32(f, unionN);
+        for (i = 0; i < unionN; i++) {
+            fputc((int) ((rgb[i] >> 16) & 0xFF), f); fputc((int) ((rgb[i] >> 8) & 0xFF), f); fputc((int) (rgb[i] & 0xFF), f);
+        }
+        for (i = 0; i < unionN; i++) put32(f, uni[i].count);
+        put32(f, items.n);
+        for (i = 0; i < items.n; i++) put32(f, items.v[i]);
+        put32(f, cluts.n);
+        for (i = 0; i < cluts.n; i++) {
+            const Clut *k = &c->cluts[cluts.v[i]];
+            put32(f, cluts.v[i]);
+            put16(f, k->n);
+            for (j = 0; j < k->n; j++) {
+                int e = c95_find_exact(rgb, unionN, k->rgb[j]);   /* always present: the union holds every CLUT colour */
+                put16(f, (uint32_t) (e < 0 ? 0 : e));
             }
         }
 
@@ -592,13 +581,15 @@ static int writeRooms(Ctx *c, FILE *report) {
                 if (vl < sizeof views - 40)
                     vl += (size_t) sprintf(views + vl, "%s%dx%d->%dx%d", vl ? ", " : "", (int) v->viewWidth, (int) v->viewHeight, (int) v->portWidth, (int) v->portHeight);
             }
-            fprintf(report, "  %-28s %5lu %5lu %6u %7s  %s\n", room->name ? room->name : "?", (unsigned long) items.n,
-                    (unsigned long) cluts.n, unionN, unionN > staticMax ? "CUT" : "exact", views[0] ? views : "(no views)");
+            fprintf(report, "  %-28s %5lu %5lu %6u%s %s\n", room->name ? room->name : "?", (unsigned long) items.n,
+                    (unsigned long) cluts.n, unionN, unionN > 256 ? "*" : " ", views[0] ? views : "(no views)");
         }
-        free(uni); free(items.v); free(cluts.v);
+        free(uni); free(rgb); free(items.v); free(cluts.v);
         if (loadedHere) DataWin_freeRoomPayload(room);
     }
     free(global.v);
+    fprintf(report, "  * more than 256 colours in total: %lu room(s), largest %lu. Exact as long as no single\n"
+                    "    frame shows more than 256 at once.\n", (unsigned long) over256, (unsigned long) maxColors);
     if (ferror(f)) { fclose(f); setErr(c, "write error in ROOMS.BIN"); return C95_ERR_IO; }
     fclose(f);
     return C95_OK;
