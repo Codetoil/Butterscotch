@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 if(PLATFORM STREQUAL "ps3")
-    set(CMAKE_TOOLCHAIN_FILE ${CMAKE_SOURCE_DIR}/cmake/ppu.cmake)
+    set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_SOURCE_DIR}/cmake/ppu.cmake)
 endif()
 
 if(PLATFORM STREQUAL "vita")
@@ -278,14 +278,14 @@ else()
     set(BUTTERSCOTCH_VIDEO_NULL 1)
 endif()
 
-target_include_directories(butterscotch PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(butterscotch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 if(ENABLE_PHYSICS)
     file(GLOB BOX2D_SOURCES CONFIGURE_DEPENDS vendor/box2d/src/*.c)
     list(REMOVE_ITEM BOX2D_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/vendor/box2d/src/timer.c")
     add_library(butterscotch_box2d STATIC ${BOX2D_SOURCES})
     target_include_directories(butterscotch_box2d BEFORE PUBLIC vendor/box2d/include)
-    target_include_directories(butterscotch_box2d PRIVATE ${CMAKE_SOURCE_DIR}/src)
-    target_include_directories(butterscotch BEFORE PRIVATE ${CMAKE_SOURCE_DIR}/vendor/box2d/include)
+    target_include_directories(butterscotch_box2d PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_include_directories(butterscotch BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vendor/box2d/include)
     target_compile_definitions(butterscotch_box2d PRIVATE BOX2D_DISABLE_SIMD B2_SINGLE_THREADED)
     if(NOT MSVC)
         target_compile_options(butterscotch_box2d PRIVATE -w -fno-fast-math -ffp-contract=off)
@@ -297,7 +297,7 @@ if(ENABLE_PHYSICS)
     endif()
 endif()
 target_include_directories(butterscotch PRIVATE src/${PLATFORM})
-target_include_directories(butterscotch PRIVATE ${CMAKE_SOURCE_DIR}/src/video)
+target_include_directories(butterscotch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/video)
 
 if(AUDIO_BACKEND STREQUAL "openal")
     target_include_directories(butterscotch PUBLIC src/audio/openal)
@@ -330,11 +330,11 @@ endif()
 
 # stb_ds
 add_library(stb_ds INTERFACE)
-target_include_directories(stb_ds SYSTEM INTERFACE ${CMAKE_SOURCE_DIR}/vendor/stb/ds)
+target_include_directories(stb_ds SYSTEM INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/vendor/stb/ds)
 
 # stb_vorbis
 add_library(stb_vorbis INTERFACE)
-target_include_directories(stb_vorbis SYSTEM INTERFACE ${CMAKE_SOURCE_DIR}/vendor/stb/vorbis)
+target_include_directories(stb_vorbis SYSTEM INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/vendor/stb/vorbis)
 
 # RFC 1321 reference MD5 implementation
 target_sources(butterscotch PRIVATE vendor/md5/md5.c)
@@ -466,18 +466,18 @@ if(PLATFORM STREQUAL "cli" OR PLATFORM STREQUAL "vita" OR PLATFORM STREQUAL "swi
     file(GLOB GL_SOURCES src/image/*.c src/gl_common/*.c)
     if(ENABLE_LEGACY_GL)
         file(GLOB GL_SOURCES ${GL_SOURCES} src/gl_legacy/*.c)
-        target_include_directories(butterscotch PRIVATE ${CMAKE_SOURCE_DIR}/src/gl_legacy)
+        target_include_directories(butterscotch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/gl_legacy)
     endif()
     if(ENABLE_MODERN_GL)
         file(GLOB GL_SOURCES ${GL_SOURCES} src/gl/*.c)
     endif()
     target_sources(butterscotch PRIVATE ${GL_SOURCES})
-    target_include_directories(butterscotch PRIVATE ${CMAKE_SOURCE_DIR}/src/gl)
-    target_include_directories(butterscotch PRIVATE ${CMAKE_SOURCE_DIR}/src/gl_common)
-    target_include_directories(butterscotch PRIVATE ${CMAKE_SOURCE_DIR}/src/image)
+    target_include_directories(butterscotch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/gl)
+    target_include_directories(butterscotch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/gl_common)
+    target_include_directories(butterscotch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/image)
 
     if (MSVC)
-        target_include_directories(butterscotch PRIVATE ${CMAKE_SOURCE_DIR}/compat/getopt)
+        target_include_directories(butterscotch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/compat/getopt)
         add_compile_definitions(NO_STRTOK_R)
         add_compile_definitions(NO_STRCASECMP)
     endif()
@@ -724,7 +724,7 @@ if(PLATFORM STREQUAL "cli" OR PLATFORM STREQUAL "vita" OR PLATFORM STREQUAL "swi
     #gamecontrollerdb
     add_custom_command(TARGET butterscotch POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${CMAKE_SOURCE_DIR}/vendor/gamecontrollerdb.txt
+            ${CMAKE_CURRENT_SOURCE_DIR}/vendor/gamecontrollerdb.txt
             $<TARGET_FILE_DIR:butterscotch>/gamecontrollerdb.txt
     )
 elseif(PLATFORM STREQUAL "android")
@@ -733,9 +733,9 @@ elseif(PLATFORM STREQUAL "android")
     endif()
     file(GLOB GL_SOURCES src/gl/*.c src/gl_common/*.c src/image/*.c)
     target_sources(butterscotch PRIVATE ${GL_SOURCES})
-    target_include_directories(butterscotch PRIVATE ${CMAKE_SOURCE_DIR}/src/gl)
-    target_include_directories(butterscotch PRIVATE ${CMAKE_SOURCE_DIR}/src/gl_common)
-    target_include_directories(butterscotch PRIVATE ${CMAKE_SOURCE_DIR}/src/image)
+    target_include_directories(butterscotch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/gl)
+    target_include_directories(butterscotch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/gl_common)
+    target_include_directories(butterscotch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/image)
     add_compile_definitions(ENABLE_GLES PLATFORM_ANDROID)
 
     # Butterscotch VM/interpreter profiler
@@ -839,7 +839,7 @@ elseif(PLATFORM STREQUAL "ps2")
         # Embed ps2sdk IRX modules (freesio2, freepad) as C arrays via bin2c
         # This avoids loading from rom0: which has compatibility issues between fat/slim PS2
         set(IRX_DIR $ENV{PS2SDK}/iop/irx)
-        set(IRX_GEN_DIR ${CMAKE_BINARY_DIR}/generated/irx)
+        set(IRX_GEN_DIR ${CMAKE_CURRENT_BINARY_DIR}/generated/irx)
         file(MAKE_DIRECTORY ${IRX_GEN_DIR})
 
         add_custom_command(
@@ -936,10 +936,10 @@ elseif(PLATFORM STREQUAL "ps2")
         # ps2sdk and gsKit scatter headers across per-module subdirectories;
         # the flat include/ layout only exists after building the SDK.
         # We use file(GLOB) to discover all include dirs automatically.
-        file(GLOB PS2SDK_EE_INCLUDES ${CMAKE_SOURCE_DIR}/ps2sdk/ee/*/include)
-        file(GLOB PS2SDK_EE_RPC_INCLUDES ${CMAKE_SOURCE_DIR}/ps2sdk/ee/rpc/*/include)
-        file(GLOB PS2SDK_EE_NETWORK_INCLUDES ${CMAKE_SOURCE_DIR}/ps2sdk/ee/network/*/include)
-        file(GLOB GSKIT_INCLUDES ${CMAKE_SOURCE_DIR}/gsKit/ee/*/include)
+        file(GLOB PS2SDK_EE_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/ps2sdk/ee/*/include)
+        file(GLOB PS2SDK_EE_RPC_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/ps2sdk/ee/rpc/*/include)
+        file(GLOB PS2SDK_EE_NETWORK_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/ps2sdk/ee/network/*/include)
+        file(GLOB GSKIT_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/gsKit/ee/*/include)
 
         # _EE is normally set by the PS2 toolchain; without it, tamtypes.h
         # refuses to define u64/u32/etc. We set it so CLion can resolve them.
@@ -949,12 +949,12 @@ elseif(PLATFORM STREQUAL "ps2")
                 ${PS2SDK_EE_INCLUDES}
                 ${PS2SDK_EE_RPC_INCLUDES}
                 ${PS2SDK_EE_NETWORK_INCLUDES}
-                ${CMAKE_SOURCE_DIR}/ps2sdk/common/include
+                ${CMAKE_CURRENT_SOURCE_DIR}/ps2sdk/common/include
                 ${GSKIT_INCLUDES}
                 # Newlib and GCC built-in headers are build artifacts (not in any repo),
                 # so these are still extracted from Docker by setup.sh.
-                ${CMAKE_SOURCE_DIR}/ps2dev-headers/newlib-include
-                ${CMAKE_SOURCE_DIR}/ps2dev-headers/gcc-include
+                ${CMAKE_CURRENT_SOURCE_DIR}/ps2dev-headers/newlib-include
+                ${CMAKE_CURRENT_SOURCE_DIR}/ps2dev-headers/gcc-include
         )
     endif()
 elseif(PLATFORM STREQUAL "ps3")
@@ -963,9 +963,9 @@ elseif(PLATFORM STREQUAL "ps3")
     endif()
     file(GLOB GL_SOURCES src/gl_common/*.c src/gl_legacy/*.c src/image/*.c)
     target_sources(butterscotch PRIVATE ${GL_SOURCES})
-    target_include_directories(butterscotch PRIVATE ${CMAKE_SOURCE_DIR}/src/gl_legacy)
-    target_include_directories(butterscotch PRIVATE ${CMAKE_SOURCE_DIR}/src/image)
-    target_include_directories(butterscotch PRIVATE ${CMAKE_SOURCE_DIR}/src/gl_common)
+    target_include_directories(butterscotch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/gl_legacy)
+    target_include_directories(butterscotch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/image)
+    target_include_directories(butterscotch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/gl_common)
 
     # ps3gl
     file(GLOB PS3GL_SOURCES vendor/ps3gl/*.c)
