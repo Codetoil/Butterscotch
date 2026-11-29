@@ -737,6 +737,12 @@ struct Runner {
     uint32_t backgroundColor;      // runtime-mutable (BGR format)
     bool drawBackgroundColor;
     bool shouldExit;
+    // game_end() as a crash screen + in-process restart instead of an exit (see builtin_game_end).
+    // showFakeCrash is set by the backend in platformInitFunctions; it shows the screen, waits
+    // for a key and returns true if the player closed the window instead (then we really exit).
+    bool fakeCrashOnGameEnd;
+    bool pendingFakeCrash;
+    bool (*showFakeCrash)(struct Runner* runner);
     bool paused;
     bool debugMode;
     // application_surface runtime state (mirrors GML toggles)

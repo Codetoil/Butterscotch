@@ -129,6 +129,9 @@ typedef struct {
     // startup when missing or out of date. nullptr = off. Budget in KiB, 0 = unlimited.
     const char* convert95Dir;
     unsigned long convert95MaxMemoryKiB;
+    // game_end() as crash screen + restart: -1 = if the backend has a crash screen, 0 = never,
+    // 1 = always (backends without a screen just log and restart; for testing)
+    int fakeCrash;
     bool lazyAudio;
     DataWinLoadType loadType;
     int profilerFramesBetween; // 0 = disabled

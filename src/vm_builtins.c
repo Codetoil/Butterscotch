@@ -10008,6 +10008,18 @@ static RValue builtin_game_restart(VMContext* ctx, MAYBE_UNUSED RValue* args, MA
 
 static RValue builtin_game_end(VMContext* ctx, MAYBE_UNUSED RValue* args, MAYBE_UNUSED int32_t argCount) {
     Runner* runner = ctx->runner;
+    // With a crash screen enabled, game_end() only really quits while Escape is held: every
+    // quit the player asks for comes from an Escape handler (key press or hold), while games
+    // that "close themselves" as a story beat do it without input. Anything else becomes the
+    // crash screen followed by an in-process restart (Runner_reset), which is what relaunching
+    // the game would do, minus re-reading data.win.
+    if (runner->fakeCrashOnGameEnd && !RunnerKeyboard_check(runner->keyboard, VK_ESCAPE)) {
+        const char* from = ctx->currentCallFrame != nullptr ? VM_getCurrentCallFrameCodeName(ctx) : "?";
+        logInfo("game_end() from %s without Escape held: crash screen, then restart\n", from);
+        runner->pendingFakeCrash = true;
+        runner->pendingRoom = ROOM_RESTARTGAME;
+        return RValue_makeUndefined();
+    }
     runner->shouldExit = true;
     return RValue_makeUndefined();
 }

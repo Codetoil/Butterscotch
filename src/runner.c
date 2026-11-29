@@ -412,7 +412,7 @@ static bool isEventBlockedByPendingRoom(Runner* runner, Instance* instance, int3
 
 // Executes an already-resolved event handler (see findEventCodeIdAndOwner) and verified codeId >= 0.
 static void Runner_executeResolvedEvent(Runner* runner, Instance* instance, Instance* other, int32_t eventType, int32_t eventSubtype, int32_t codeId, int32_t ownerObjectIndex) {
-    if (isEventBlockedByPendingRoom(runner, instance, eventType) || runner->shouldExit)
+    if (isEventBlockedByPendingRoom(runner, instance, eventType) || runner->shouldExit || runner->pendingFakeCrash)
         return;
 
     VMContext* vm = runner->vmContext;
@@ -4239,6 +4239,17 @@ static void persistRoomState(Runner* runner, int32_t roomIndex) {
 void Runner_handlePendingRoomChange(Runner* runner) {
     // Handle game restart
     if (runner->pendingRoom == ROOM_RESTARTGAME) {
+        if (runner->pendingFakeCrash) {
+            runner->pendingFakeCrash = false;
+            bool quit = runner->showFakeCrash != nullptr && runner->showFakeCrash(runner);
+            // The screen ate the key events; don't let a held key leak into the restarted game.
+            RunnerKeyboard_clear(runner->keyboard, VK_ANYKEY);
+            if (quit) {
+                runner->pendingRoom = -1;
+                runner->shouldExit = true;
+                return;
+            }
+        }
         // See you soon!
         // Free the currently-loaded non-eager room before reset so lazyLoadRooms stays steady-state.
         if (runner->dataWin->lazyLoadRooms && runner->currentRoom != nullptr && !runner->currentRoom->eagerlyLoaded) {

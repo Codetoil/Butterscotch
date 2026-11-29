@@ -94,6 +94,8 @@ static void printUsage(const char *argv0) {
         "    --game-args <args>                     - Arguments to pass to the game\n"
         "    --lazy-textures                        - Load textures into VRAM on first use, improving startup times\n"
         "    --no-lazy-textures, --no-lazy-rooms    - Turn lazy texture/room loading off (on by default in low-memory builds)\n"
+        "    --fake-crash, --no-fake-crash          - game_end() without Escape held: crash screen + restart instead of exiting\n"
+        "                                             (default: on when the backend has a crash screen)\n"
 #if defined(ENABLE_MODERN_GL) || defined(ENABLE_LEGACY_GL)
         "    --texture-format <format>              - Specify the texture format to use (default: 32bpp)\n"
         "    --surface-format <format>              - Specify the surface (FBO) format to use: 16bpp or 32bpp (default: follow --texture-format)\n"
@@ -175,6 +177,8 @@ void parseCommandLineArgs(CommandLineArgs* args, int argc, char* argv[]) {
         {"lazy-textures", no_argument, nullptr, 'L'},
         {"no-lazy-textures", no_argument, nullptr, 3003},
         {"no-lazy-rooms", no_argument, nullptr, 3004},
+        {"fake-crash", no_argument, nullptr, 3005},
+        {"no-fake-crash", no_argument, nullptr, 3006},
 #if defined(ENABLE_MODERN_GL) || defined(ENABLE_LEGACY_GL)
         {"texture-format", required_argument, nullptr, 'v'},
         {"surface-format", required_argument, nullptr, 1004},
@@ -201,6 +205,7 @@ void parseCommandLineArgs(CommandLineArgs* args, int argc, char* argv[]) {
     args->osType = OS_WINDOWS;
     args->profilerFramesBetween = 0;
     args->loadType = DATAWINLOADTYPE_LOAD_IN_MEMORY_AHEAD_OF_TIME;
+    args->fakeCrash = -1;
 #ifdef BS_LOW_MEMORY_DEFAULTS
     // Reading all of data.win into memory (the default above) makes a 16 MB machine swap for
     // minutes; see LOW_MEMORY_DEFAULTS in CMakeLists.txt.
@@ -560,6 +565,12 @@ void parseCommandLineArgs(CommandLineArgs* args, int argc, char* argv[]) {
                 break;
             case 3004:
                 args->lazyRooms = false;
+                break;
+            case 3005:
+                args->fakeCrash = 1;
+                break;
+            case 3006:
+                args->fakeCrash = 0;
                 break;
             default:
                 printUsage(argv[0]);

@@ -1071,6 +1071,7 @@ int loop(CommandLineArgs args, const char *argv0) {
         runner->setWindowTitle = platformSetWindowTitle;
         Runner_setGameArgs(runner, currentGameArgs, (int32_t) arrlen(currentGameArgs));
         platformInitFunctions(runner);
+        runner->fakeCrashOnGameEnd = args.fakeCrash < 0 ? runner->showFakeCrash != nullptr : args.fakeCrash != 0;
 
         // Set up input recording/playback (both can be active: playback then continue recording)
         if (args.playbackInputsPath != nullptr) {
