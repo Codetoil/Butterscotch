@@ -92,6 +92,7 @@ static void printUsage(const char *argv0) {
         "    --save-folder <directory>              - Set the directory will save files will be stored\n"
         "    --game-args <args>                     - Arguments to pass to the game\n"
         "    --lazy-textures                        - Load textures into VRAM on first use, improving startup times\n"
+        "    --no-lazy-textures, --no-lazy-rooms    - Turn lazy texture/room loading off (on by default in low-memory builds)\n"
 #if defined(ENABLE_MODERN_GL) || defined(ENABLE_LEGACY_GL)
         "    --texture-format <format>              - Specify the texture format to use (default: 32bpp)\n"
         "    --surface-format <format>              - Specify the surface (FBO) format to use: 16bpp or 32bpp (default: follow --texture-format)\n"
@@ -171,6 +172,8 @@ void parseCommandLineArgs(CommandLineArgs* args, int argc, char* argv[]) {
         {"save-folder", required_argument, nullptr, 'B'},
         {"game-args", required_argument, nullptr, 'N'},
         {"lazy-textures", no_argument, nullptr, 'L'},
+        {"no-lazy-textures", no_argument, nullptr, 3003},
+        {"no-lazy-rooms", no_argument, nullptr, 3004},
 #if defined(ENABLE_MODERN_GL) || defined(ENABLE_LEGACY_GL)
         {"texture-format", required_argument, nullptr, 'v'},
         {"surface-format", required_argument, nullptr, 1004},
@@ -197,6 +200,13 @@ void parseCommandLineArgs(CommandLineArgs* args, int argc, char* argv[]) {
     args->osType = OS_WINDOWS;
     args->profilerFramesBetween = 0;
     args->loadType = DATAWINLOADTYPE_LOAD_IN_MEMORY_AHEAD_OF_TIME;
+#ifdef BS_LOW_MEMORY_DEFAULTS
+    // Reading all of data.win into memory (the default above) makes a 16 MB machine swap for
+    // minutes; see LOW_MEMORY_DEFAULTS in CMakeLists.txt.
+    args->loadType = DATAWINLOADTYPE_LOAD_PER_CHUNK;
+    args->lazyTextures = true;
+    args->lazyRooms = true;
+#endif
     args->disableLogColours = !isatty(1); // 1 == stdout
     // TODO: detect available driver features
     // at runtime to improve defaults.
@@ -538,6 +548,12 @@ void parseCommandLineArgs(CommandLineArgs* args, int argc, char* argv[]) {
             }
             case 1003:
                 args->disableLogColours = true;
+                break;
+            case 3003:
+                args->lazyTextures = false;
+                break;
+            case 3004:
+                args->lazyRooms = false;
                 break;
             default:
                 printUsage(argv[0]);

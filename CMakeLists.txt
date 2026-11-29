@@ -140,6 +140,13 @@ option(ENABLE_MODERN_GL "Enable the modern OpenGL renderer" ON)
 option(ENABLE_NOOP_RENDERER "Enable the no-op renderer (headless stub, no drawing)" OFF)
 # Software renderer slot: loop.c calls SWRenderer_create()/SWRenderer_clearFrameBuffer() and
 # includes sw_renderer.h; the implementation comes from the embedding project.
+# Low-memory command-line defaults (for 16 MB-class targets such as Windows 95): load data.win
+# chunk by chunk instead of whole into memory, and load texture pages and room contents only
+# when used. --load-type, --no-lazy-textures and --no-lazy-rooms still override.
+option(LOW_MEMORY_DEFAULTS "Default to per-chunk loading with lazy textures and rooms" OFF)
+if(LOW_MEMORY_DEFAULTS)
+    add_compile_definitions(BS_LOW_MEMORY_DEFAULTS)
+endif()
 option(ENABLE_SW_RENDERER "Use a software renderer supplied by the embedding project" OFF)
 if(ENABLE_SW_RENDERER)
     add_compile_definitions(ENABLE_SW_RENDERER)
